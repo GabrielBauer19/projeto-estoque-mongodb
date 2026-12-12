@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque de Componentes</title>
+<style>
+  /* Paleta: tudo parte do verde. Amarelo e vermelho só aparecem em alertas. */
+  :root {
+    color-scheme: light;
+    --floresta: #0f3d2a; --verde: #1b6b45; --verde-escuro: #135235; --folha: #4fa577;
+    --menta: #cfe9da; --menta-clara: #e6f4ec; --fundo: #f3f9f5; --card: #fff;
+    --texto: #14291f; --suave: #4d6658; --linha: #cfdfd5; --borda-campo: #7f9b8b;
+    --alerta: #7a4d00; --alerta-bg: #fff0c9; --perigo: #a82a22; --perigo-bg: #fde6e3;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); }
+  h1, h2, p { margin: 0; }
+  .centro { max-width: 1100px; margin: 0 auto; padding-inline: 16px; }
+  body:not(.logado) .so-logado { display: none !important; }
+  body.logado .so-visitante { display: none !important; }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 18px; min-height: 44px; font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--folha); outline-offset: 2px; }
+  .btn-primario { background: var(--verde); color: #fff; }
+  .btn-primario:hover { background: var(--verde-escuro); }
+  .btn-sec { background: var(--menta-clara); color: var(--verde-escuro); }
+  .btn-sec:hover { background: var(--menta); }
+  .btn-perigo { background: transparent; color: var(--perigo); padding-inline: 8px; }
+  .btn-perigo:hover { background: var(--perigo-bg); }
+
+  /* Topo */
+  header { background: var(--floresta); color: #fff; padding-block: 18px; }
+  .topo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .topo svg { width: 46px; height: 46px; flex: none; }
+  .titulo { flex: 1 1 260px; }
+  .titulo h1 { font-size: 1.5rem; line-height: 1.2; }
+  .titulo p { color: var(--menta); font-size: .95rem; }
+  .usuario { display: flex; align-items: center; gap: 12px; font-size: .95rem; overflow-wrap: anywhere; }
+  .btn-header { background: var(--menta); color: var(--floresta); flex: none; }
+  .btn-header:hover { background: #fff; }
+
+  /* Guia rápido */
+  .guia { background: var(--menta); }
+  .guia summary { cursor: pointer; padding-block: 12px; font-weight: 700; color: var(--floresta); }
+  .passos { margin-block: 0; padding-block: 4px 20px; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; counter-reset: passo; }
+  .passos li { counter-increment: passo; display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; align-content: start; }
+  .passos li::before { content: counter(passo); grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--verde); color: #fff; font-weight: 700; display: grid; place-items: center; }
+  .passos span { color: #2c4a3b; font-size: .95rem; }
+
+  main { padding-block: 24px 48px; }
+
+  /* Resumo: cada cartão também é um filtro */
+  .dica { color: var(--suave); font-size: .95rem; margin-bottom: 10px; }
+  .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .resumo button { background: var(--card); border: 2px solid var(--linha); text-align: left; padding: 12px 16px; display: grid; font-weight: 400; align-content: start; }
+  .resumo button:hover { border-color: var(--folha); }
+  .resumo button[aria-pressed=true] { border-color: var(--verde); background: var(--menta-clara); }
+  .resumo b { font-size: 1.9rem; line-height: 1.2; color: var(--verde); font-variant-numeric: tabular-nums; }
+  .resumo strong { font-size: 1rem; }
+  .resumo small { color: var(--suave); font-size: .85rem; }
+  .resumo .r-baixo b { color: var(--alerta); }
+  .resumo .r-zero b { color: var(--perigo); }
+
+  /* Busca */
+  input, select, textarea { padding: 10px 12px; min-height: 44px; border: 1px solid var(--borda-campo); border-radius: 10px; background: #fff; width: 100%; }
+  ::placeholder { color: #61776b; opacity: 1; }
+  .barra { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+  .barra label:first-child { flex: 1 1 300px; }
+  .barra label { flex: 0 1 210px; }
+  .contagem { color: var(--suave); font-size: .95rem; margin-bottom: 10px; }
+
+  /* Lista */
+  .tabela-wrap { background: var(--card); border: 1px solid var(--linha); border-radius: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 14px; text-align: left; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+  th { font-size: .9rem; color: var(--verde-escuro); background: var(--menta-clara); white-space: nowrap; }
+  th[data-ord] { cursor: pointer; user-select: none; }
+  th[data-ord]:hover { background: var(--menta); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #f8fcf9; }
+  .nome { font-weight: 700; overflow-wrap: anywhere; }
+  .desc { color: var(--suave); font-size: .9rem; overflow-wrap: anywhere; }
+  .local { display: inline-block; background: var(--menta-clara); color: var(--verde-escuro); font-weight: 600; padding: 4px 12px; border-radius: 8px; }
+  .qtd { display: flex; align-items: center; gap: 6px; }
+  .qtd button { width: 44px; padding: 0; background: var(--menta-clara); color: var(--verde-escuro); font-size: 1.25rem; }
+  .qtd button:hover:enabled { background: var(--menta); }
+  .qtd span { min-width: 42px; text-align: center; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  body:not(.logado) .qtd span { text-align: left; }
+  .minimo { color: var(--suave); font-size: .85rem; }
+  .badge { display: inline-block; font-size: .85rem; padding: 4px 12px; border-radius: 99px; font-weight: 700; white-space: nowrap; background: var(--menta); color: var(--verde-escuro); }
+  .badge.baixo { background: var(--alerta-bg); color: var(--alerta); }
+  .badge.zero { background: var(--perigo-bg); color: var(--perigo); }
+  .acoes { text-align: right; }
+  .vazio { padding: 44px 16px; text-align: center; color: var(--suave); }
+  .vazio button { margin-top: 14px; }
+
+  /* Janelas */
+  dialog { color: var(--texto); border: 0; border-radius: 16px; padding: 0; width: min(560px, calc(100% - 24px)); box-shadow: 0 20px 60px rgba(15,61,42,.35); }
+  dialog::backdrop { background: rgba(15,61,42,.6); }
+  dialog form { padding: 22px; display: grid; gap: 16px; }
+  dialog h2 { font-size: 1.35rem; color: var(--floresta); }
+  dialog h2 + p { color: var(--suave); font-size: .95rem; margin-top: -12px; }
+  label { display: grid; gap: 4px; font-size: .95rem; font-weight: 600; align-content: start; }
+  label input, label select, label textarea { font-size: 1rem; font-weight: 400; }
+  label small { font-weight: 400; color: var(--suave); font-size: .85rem; }
+  .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .rodape { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .erro { color: var(--perigo); background: var(--perigo-bg); border-radius: 10px; padding: 10px 14px; font-size: .95rem; }
+  .erro:empty { display: none; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--floresta); color: #fff; padding: 12px 20px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+  /* Telas menores: tabela vira cartões, com o nome de cada dado ao lado */
+  @media (max-width: 800px) {
+    .resumo { grid-template-columns: 1fr 1fr; }
+    .passos { grid-template-columns: 1fr; gap: 14px; }
+    thead { display: none; }
+    table, tbody { display: block; }
+    tr { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid var(--linha); }
+    tbody tr:last-child { border-bottom: 0; }
+    td { border: 0; padding: 0; display: grid; grid-template-columns: 100px 1fr; align-items: center; justify-items: start; }
+    td[data-rotulo]::before { content: attr(data-rotulo); color: var(--suave); font-size: .9rem; }
+    td.c-nome { display: block; }
+    td.acoes { display: block; text-align: left; }
+    td.acoes button { width: 100%; }
+  }
+  @media (max-width: 480px) { .linha { grid-template-columns: 1fr; } .barra label, .barra > button { flex: 1 1 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo centro">
+    <svg viewBox="0 0 46 46" aria-hidden="true"><path d="M14 4v38M23 4v38M32 4v38M4 14h38M4 23h38M4 32h38" stroke="#4fa577" stroke-width="3" stroke-linecap="round"/><rect x="9" y="9" width="28" height="28" rx="5" fill="#cfe9da"/><rect x="16" y="16" width="14" height="14" rx="3" fill="#1b6b45"/></svg>
+    <div class="titulo">
+      <h1>Estoque de Componentes</h1>
+      <p>Encontre a peça, veja onde está e quantas restam</p>
+    </div>
+    <div class="usuario">
+      <span class="so-logado" id="emailUsuario"></span>
+      <button class="btn-header so-logado" id="btnSair">Sair</button>
+      <button class="btn-header so-visitante" id="btnEntrar">Entrar para editar</button>
+    </div>
+  </div>
+</header>
+
+<details class="guia" id="guia" open>
+  <summary class="centro">Como usar</summary>
+  <ol class="passos centro">
+    <li><b>Procure a peça</b><span>Digite o nome, a categoria ou a gaveta no campo de busca.</span></li>
+    <li><b>Veja onde está</b><span>A coluna “Onde está” mostra o local. A situação avisa se está acabando.</span></li>
+    <li class="so-visitante"><b>Entre para alterar</b><span>Consultar é livre. Para cadastrar ou mudar quantidades, clique em “Entrar para editar”.</span></li>
+    <li class="so-logado"><b>Atualize a quantidade</b><span>Use − ao retirar uma peça e + ao devolver. Em “Editar” você muda os outros dados.</span></li>
+  </ol>
+</details>
+
+<main class="centro">
+  <p class="dica">Clique em um cartão para ver só aqueles componentes.</p>
+  <div class="resumo" id="resumo">
+    <button data-status="" aria-pressed="true"><b>0</b><strong>Todos</strong><small id="totalPecas"></small></button>
+    <button data-status="ok" aria-pressed="false"><b>0</b><strong>Em dia</strong><small>quantidade suficiente</small></button>
+    <button data-status="baixo" aria-pressed="false" class="r-baixo"><b>0</b><strong>Acabando</strong><small>no mínimo ou abaixo dele</small></button>
+    <button data-status="zero" aria-pressed="false" class="r-zero"><b>0</b><strong>Em falta</strong><small>nenhuma peça restante</small></button>
+  </div>
+
+  <div class="barra">
+    <label>Buscar
+      <input type="search" id="busca" placeholder="Ex: resistor 10k ou gaveta 76">
+    </label>
+    <label>Categoria
+      <select id="filtroCat"><option value="">Todas as categorias</option></select>
+    </label>
+    <button class="btn-primario so-logado" id="btnNovo">+ Cadastrar componente</button>
+  </div>
+  <p class="contagem" id="contagem" role="status"></p>
+
+  <div class="tabela-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-ord="nome" title="Clique para ordenar">Componente</th>
+          <th data-ord="categoria" title="Clique para ordenar">Categoria</th>
+          <th data-ord="local" title="Clique para ordenar">Onde está</th>
+          <th>Situação</th>
+          <th data-ord="quantidade" title="Clique para ordenar">Quantidade</th>
+          <th class="so-logado"></th>
+        </tr>
+      </thead>
+      <tbody id="lista"></tbody>
+    </table>
+    <div class="vazio" id="vazio" hidden>
+      <p id="vazioTexto"></p>
+      <button class="btn-sec" id="btnLimpar">Limpar busca e filtros</button>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form id="form" novalidate>
+    <h2 id="dlgTitulo">Cadastrar componente</h2>
+    <p>Os campos com * são obrigatórios.</p>
+    <label>Nome do componente *
+      <input name="nome" required maxlength="120" placeholder="Ex: Resistor 10kΩ 1/4W">
+    </label>
+    <div class="linha">
+      <label>Onde está *
+        <input name="local" required maxlength="80" placeholder="Ex: Gaveta 76" list="locais">
+        <small>Gaveta, caixa ou armário</small>
+      </label>
+      <label>Categoria
+        <input name="categoria" maxlength="60" placeholder="Ex: Resistores" list="categorias">
+        <small>Agrupa peças parecidas</small>
+      </label>
+    </div>
+    <div class="linha">
+      <label>Quantidade *
+        <input name="quantidade" type="number" min="0" step="1" required value="0" inputmode="numeric">
+        <small>Quantas peças há agora</small>
+      </label>
+      <label>Estoque mínimo
+        <input name="minimo" type="number" min="0" step="1" value="0" inputmode="numeric">
+        <small>Ao chegar neste número, aparece “Acabando”</small>
+      </label>
+    </div>
+    <label>Observação
+      <textarea name="descricao" rows="2" maxlength="300" placeholder="Ex: encapsulamento DIP-8, datasheet no drive..."></textarea>
+    </label>
+    <p class="erro" role="alert" id="erro"></p>
+    <div class="rodape">
+      <button type="button" class="btn-perigo" id="btnExcluir" hidden>Excluir</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn-sec" id="btnCancelar">Cancelar</button>
+      <button type="submit" class="btn-primario">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgLogin">
+  <form id="formLogin" novalidate>
+    <h2>Entrar para editar</h2>
+    <p>Não tem acesso? Peça um usuário a quem cuida do estoque.</p>
+    <label>E-mail
+      <input name="email" type="email" required autocomplete="username">
+    </label>
+    <label>Senha
+      <input name="senha" type="password" required autocomplete="current-password">
+    </label>
+    <p class="erro" role="alert" id="erroLogin"></p>
+    <div class="rodape">
+      <button type="button" class="btn-sec" id="btnCancelarLogin">Cancelar</button>
+      <button type="submit" class="btn-primario">Entrar</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="locais"></datalist>
+<datalist id="categorias"></datalist>
+<div id="toast"></div>
+
+<script>
+// ---------- Comunicação com o servidor ----------
+// A página não fala direto com o MongoDB: ela chama o servidor (pasta src),
+// que confere o login e acessa o banco.
+async function api(metodo, caminho, corpo) {
+  let res;
+  try {
+    res = await fetch("/api" + caminho, {
+      method: metodo,
+      headers: corpo ? { "Content-Type": "application/json" } : {},
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+  } catch {
+    return { error: "Sem conexão com o servidor." };
+  }
+  const data = await res.json().catch(() => null);
+  if (res.ok) return { data };
+  // Sessão expirou: volta para o modo consulta
+  if (res.status === 401 && usuario) aplicarSessao(null);
+  return { error: data?.erro || "Erro no servidor. Tente de novo." };
+}
+
+let itens = [];
+let editandoId = null;
+let usuario = null;
+let filtroStatus = ""; // "", "ok", "baixo" ou "zero"
+let ordem = { campo: "nome", asc: true };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function validar(d) {
+  const erros = [];
+  if (!d.nome) erros.push("Informe o nome do componente.");
+  if (!d.local) erros.push("Informe onde o componente está (ex: Gaveta 76).");
+  if (!Number.isInteger(d.quantidade) || d.quantidade < 0) erros.push("Quantidade deve ser um número inteiro ≥ 0.");
+  if (!Number.isInteger(d.minimo) || d.minimo < 0) erros.push("Estoque mínimo deve ser um número inteiro ≥ 0.");
+  return erros.join(" ");
+}
+
+async function carregar() {
+  const { data, error } = await api("GET", "/componentes");
+  if (error) return toast("Não foi possível carregar o estoque: " + error);
+  itens = data;
+  render();
+}
+
+// Situação do componente: define o selo e em qual cartão ele é contado
+const SITUACOES = { ok: "Em dia", baixo: "Acabando", zero: "Em falta" };
+const situacao = (i) => i.quantidade === 0 ? "zero" : i.minimo > 0 && i.quantidade <= i.minimo ? "baixo" : "ok";
+
+function render() {
+  // filtros (categorias e sugestões)
+  const cats = [...new Set(itens.map((i) => i.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const locais = [...new Set(itens.map((i) => i.local).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+  const sel = $("#filtroCat"), atual = sel.value;
+  sel.innerHTML = '<option value="">Todas as categorias</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join("");
+  sel.value = cats.includes(atual) ? atual : "";
+  $("#categorias").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
+  $("#locais").innerHTML = locais.map((c) => `<option value="${esc(c)}">`).join("");
+
+  // busca: todas as palavras precisam aparecer em algum campo
+  const termos = norm($("#busca").value).split(/\s+/).filter(Boolean);
+  const cat = sel.value;
+  let lista = itens.filter((i) => {
+    if (cat && i.categoria !== cat) return false;
+    if (filtroStatus && situacao(i) !== filtroStatus) return false;
+    const alvo = norm([i.nome, i.local, i.categoria, i.descricao].join(" "));
+    return termos.every((t) => alvo.includes(t));
+  });
+
+  const { campo, asc } = ordem;
+  lista.sort((a, b) => {
+    const r = campo === "quantidade" ? a.quantidade - b.quantidade
+      : String(a[campo] ?? "").localeCompare(String(b[campo] ?? ""), "pt-BR", { numeric: true, sensitivity: "base" });
+    return asc ? r : -r;
+  });
+
+  $("#lista").innerHTML = lista.map((i) => {
+    const s = situacao(i);
+    return `<tr data-id="${esc(i.id)}">
+      <td class="c-nome"><div class="nome">${esc(i.nome)}</div>${i.descricao ? `<div class="desc">${esc(i.descricao)}</div>` : ""}</td>
+      <td data-rotulo="Categoria">${esc(i.categoria) || "—"}</td>
+      <td data-rotulo="Onde está"><span class="local">${esc(i.local)}</span></td>
+      <td data-rotulo="Situação"><span class="badge ${s}">${SITUACOES[s]}</span></td>
+      <td data-rotulo="Quantidade"><div><div class="qtd">
+        <button class="so-logado" data-acao="menos" title="Retirar 1" aria-label="Retirar 1"${s === "zero" ? " disabled" : ""}>−</button>
+        <span>${i.quantidade}</span>
+        <button class="so-logado" data-acao="mais" title="Adicionar 1" aria-label="Adicionar 1">+</button>
+      </div>${i.minimo > 0 ? `<div class="minimo">Mínimo: ${i.minimo}</div>` : ""}</div></td>
+      <td class="acoes so-logado"><button class="btn-sec" data-acao="editar">Editar</button></td>
+    </tr>`;
+  }).join("");
+
+  $("#vazio").hidden = lista.length > 0;
+  $("#btnLimpar").hidden = itens.length === 0;
+  $("#vazioTexto").textContent = itens.length === 0
+    ? (usuario ? "Nenhum componente cadastrado ainda. Clique em “+ Cadastrar componente” para começar." : "Nenhum componente cadastrado ainda.")
+    : "Nenhum componente encontrado. Tente outra palavra ou limpe os filtros.";
+
+  // cartões do resumo
+  document.querySelectorAll("#resumo button").forEach((b) => {
+    const s = b.dataset.status;
+    b.querySelector("b").textContent = s ? itens.filter((i) => situacao(i) === s).length : itens.length;
+    b.setAttribute("aria-pressed", s === filtroStatus);
+  });
+  $("#totalPecas").textContent = `${itens.reduce((s, i) => s + i.quantidade, 0)} peças no total`;
+  $("#contagem").textContent = itens.length ? `Mostrando ${lista.length} de ${itens.length} componentes` : "";
+
+  document.querySelectorAll("th[data-ord]").forEach((th) => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.ord === campo ? (asc ? " ▲" : " ▼") : "");
+  });
+}
+
+// ---------- Login ----------
+const dlgLogin = $("#dlgLogin"), formLogin = $("#formLogin");
+
+function aplicarSessao(novoUsuario) {
+  usuario = novoUsuario;
+  document.body.classList.toggle("logado", !!usuario);
+  $("#emailUsuario").textContent = usuario?.email ?? "";
+  render();
+}
+
+$("#btnEntrar").addEventListener("click", () => {
+  formLogin.reset();
+  $("#erroLogin").textContent = "";
+  dlgLogin.showModal();
+  formLogin.elements.email.focus();
+});
+$("#btnCancelarLogin").addEventListener("click", () => dlgLogin.close());
+
+formLogin.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { data, error } = await api("POST", "/login", {
+    email: formLogin.elements.email.value.trim(),
+    senha: formLogin.elements.senha.value,
+  });
+  if (error) return ($("#erroLogin").textContent = error);
+  aplicarSessao(data.usuario);
+  dlgLogin.close();
+  toast("Bem-vindo! Agora você pode editar o estoque.");
+});
+
+$("#btnSair").addEventListener("click", async () => {
+  const { error } = await api("POST", "/logout");
+  if (error) return toast(error);
+  aplicarSessao(null);
+  toast("Você saiu. Modo consulta.");
+});
+
+// Ao abrir a página, verifica se a pessoa já estava logada
+api("GET", "/sessao").then(({ data }) => aplicarSessao(data?.usuario ?? null));
+
+// ---------- Formulário de componente ----------
+const dlg = $("#dlg"), form = $("#form");
+
+function abrir(item) {
+  editandoId = item?.id ?? null;
+  form.reset();
+  $("#erro").textContent = "";
+  $("#dlgTitulo").textContent = item ? "Editar componente" : "Cadastrar componente";
+  resetarExcluir();
+  $("#btnExcluir").hidden = !item;
+  if (item) for (const k of ["nome", "local", "categoria", "quantidade", "minimo", "descricao"]) form.elements[k].value = item[k] ?? "";
+  dlg.showModal();
+  form.elements.nome.focus();
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(form));
+  const dados = {
+    nome: f.nome.trim(),
+    local: f.local.trim(),
+    categoria: f.categoria.trim(),
+    descricao: f.descricao.trim(),
+    quantidade: f.quantidade === "" ? NaN : Number(f.quantidade),
+    minimo: f.minimo === "" ? 0 : Number(f.minimo),
+  };
+  const erro = validar(dados);
+  if (erro) return ($("#erro").textContent = erro);
+
+  const { error } = editandoId
+    ? await api("PUT", `/componentes/${editandoId}`, dados)
+    : await api("POST", "/componentes", dados);
+  if (error) return ($("#erro").textContent = error);
+  dlg.close();
+  toast(editandoId ? "Componente atualizado" : "Componente cadastrado");
+  carregar();
+});
+
+// Volta o botão Excluir ao normal (sem confirmação pendente)
+let timerExcluir;
+function resetarExcluir() {
+  clearTimeout(timerExcluir);
+  const btn = $("#btnExcluir");
+  delete btn.dataset.confirmar;
+  btn.textContent = "Excluir";
+}
+
+$("#btnExcluir").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (!btn.dataset.confirmar) {
+    btn.dataset.confirmar = "1";
+    btn.textContent = "Clique de novo para confirmar";
+    timerExcluir = setTimeout(resetarExcluir, 3000);
+    return;
+  }
+  resetarExcluir();
+  const { error } = await api("DELETE", `/componentes/${editandoId}`);
+  if (error) return ($("#erro").textContent = error);
+  dlg.close();
+  toast("Componente excluído");
+  carregar();
+});
+
+$("#btnCancelar").addEventListener("click", () => dlg.close());
+$("#btnNovo").addEventListener("click", () => abrir());
+$("#busca").addEventListener("input", render);
+$("#filtroCat").addEventListener("change", render);
+$("#resumo").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  filtroStatus = btn.dataset.status;
+  render();
+});
+$("#btnLimpar").addEventListener("click", () => {
+  $("#busca").value = "";
+  $("#filtroCat").value = "";
+  filtroStatus = "";
+  render();
+});
+
+// Lembra se a pessoa fechou o guia "Como usar"
+const guia = $("#guia");
+if (localStorage.getItem("guia") === "fechado") guia.open = false;
+guia.addEventListener("toggle", () => localStorage.setItem("guia", guia.open ? "aberto" : "fechado"));
+
+document.querySelectorAll("th[data-ord]").forEach((th) => th.addEventListener("click", () => {
+  const campo = th.dataset.ord;
+  ordem = { campo, asc: ordem.campo === campo ? !ordem.asc : true };
+  render();
+}));
+
+// Botões + / − / Editar na lista
+$("#lista").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-acao]");
+  if (!btn || !usuario) return;
+  const item = itens.find((i) => i.id === btn.closest("tr").dataset.id);
+  if (!item) return;
+  if (btn.dataset.acao === "editar") return abrir(item);
+  const delta = btn.dataset.acao === "mais" ? 1 : -1;
+  if (item.quantidade + delta < 0) return;
+  btn.disabled = true;
+  const { data, error } = await api("PATCH", `/componentes/${item.id}/quantidade`, { delta });
+  btn.disabled = false;
+  if (error) return toast(error);
+  Object.assign(item, data);
+  render();
+});
+
+// ---------- Tempo real ----------
+// Quando alguém altera o estoque em outro celular/PC, a lista atualiza sozinha.
+let recarga;
+function agendarRecarga() {
+  clearTimeout(recarga);
+  recarga = setTimeout(carregar, 300);
+}
+const eventos = new EventSource("/api/eventos");
+eventos.addEventListener("mudou", agendarRecarga);
+// Se a conexão cair e voltar, busca o que mudou nesse meio tempo
+let caiu = false;
+eventos.addEventListener("error", () => (caiu = true));
+eventos.addEventListener("open", () => {
+  if (caiu) agendarRecarga();
+  caiu = false;
+});
+
+// Plano B caso o tempo real caia: recarrega ao voltar para a aba
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open) carregar(); });
+
+carregar();
+</script>
+</body>
+</html>
